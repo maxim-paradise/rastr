@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rastr: video and photos to dither</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'%3E%3Cpath d='M0 0h8v8H0z'/%3E%3Cpath fill='%23fff' d='M1 1h2v2H1zM5 1h2v2H5zM3 3h2v2H3zM1 5h2v2H1zM5 5h2v2H5z'/%3E%3C/svg%3E">
+<script>try { document.documentElement.dataset.theme = localStorage.getItem('rastr-theme') || 'dark'; } catch {}</script>
+<link rel="stylesheet" href="./src/style.css">
+</head>
+<body>
+<h1 class="sr">Rastr</h1>
+<main class="view" aria-label="Preview">
+  <div class="stage">
+    <div class="fit" id="stage">
+      <canvas id="canvas" role="img" aria-label="Preview"></canvas>
+      <canvas id="raw" hidden></canvas>
+    </div>
+    <input type="file" id="file" accept="video/*,image/*,.mkv,.mov" class="sr" aria-label="Open a video or image">
+    <label class="drop" id="drop" for="file">
+      <b>Drop a video or image here</b>
+      <span>or click to choose a file</span>
+    </label>
+    <p class="toast" id="toast" role="status" hidden></p>
+  </div>
+
+  <div class="transport" id="transport" hidden>
+    <div class="player" id="player">
+      <button class="icon" id="play" title="Space" aria-label="Pause"></button>
+      <div class="seek">
+        <div class="sel" id="selbar"></div><div id="marks"></div>
+        <input type="range" id="time" min="0" max="8" step="0.001" value="0" aria-label="Position">
+      </div>
+      <output class="num" id="clock">0:00.000</output>
+      <button class="link" id="mute" title="M" aria-pressed="false" hidden>Sound</button>
+    </div>
+    <button class="link" id="source" title="S" aria-pressed="false">Source</button>
+  </div>
+
+  <div class="strip" id="strip" role="group" aria-label="Presets"></div>
+</main>
+
+<aside class="panel" aria-label="Settings">
+  <header>
+    <span class="file" id="fileinfo">Demo</span>
+    <label class="link" id="reopen" for="file" hidden>Open</label>
+    <button class="link" id="theme"></button>
+  </header>
+  <section id="basic"></section>
+  <section id="color"></section>
+  <section id="clips" hidden>
+    <div class="edges">
+      <button class="link" id="setin" title="I">Clip start</button><input class="num" id="inat" aria-label="In">
+      <button class="link" id="setout" title="O">Clip end</button><input class="num" id="outat" aria-label="Out">
+    </div>
+    <ol class="cliplist" id="cliplist"></ol>
+    <button class="btn" id="addclip" title="A">Add clip</button>
+  </section>
+  <section>
+    <div class="seg" id="formats" role="radiogroup" aria-label="Format"></div>
+    <div id="htmlopts" hidden></div>
+    <button class="btn primary" id="export">Export</button>
+    <progress id="progress" max="1" value="0" hidden></progress>
+    <p class="hint" id="exphint"></p>
+    <div class="after" id="after" hidden><span id="result"></span><button class="link" id="copysnip" hidden>Copy snippet</button></div>
+  </section>
+  <details id="more" open>
+    <summary>More</summary>
+    <div id="advanced"></div>
+    <button class="link" id="copycmd">Copy as command</button>
+  </details>
+</aside>
+<video id="video" playsinline loop muted class="sr" tabindex="-1" aria-hidden="true"></video>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>

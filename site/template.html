@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rastr: living pictures for your site</title>
+<style>
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: #0b0c0d; color: #fff; font: 14px/1.35 "Helvetica Neue", Helvetica, Arial, sans-serif; overflow: hidden; }
+#piece { position: fixed; inset: 0 0 64px; }
+#title { position: fixed; margin: 0; font-weight: 700; line-height: .9; letter-spacing: -.04em; white-space: pre-line; mix-blend-mode: difference; pointer-events: none; transform: translate(-50%, -50%); }
+#msg { position: fixed; inset: 0 0 64px; display: grid; place-items: center; padding: 24px; text-align: center; }
+nav { position: fixed; left: 0; right: 0; bottom: 0; height: 64px; display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 0 20px; border-top: 1px solid #2c3032; background: #0b0c0d; overflow-x: auto; }
+nav div { display: flex; gap: 4px; }
+nav button { font: inherit; color: #a9b0b1; background: none; border: 0; border-bottom: 2px solid transparent; padding: 8px 10px; cursor: pointer; white-space: nowrap; }
+nav button:hover { color: #fff; }
+nav button[aria-current="true"] { color: #fff; border-color: #fff; }
+:focus-visible { outline: 2px solid #8fa0ff; outline-offset: -2px; }
+[hidden] { display: none !important; }
+body.edit #title { pointer-events: auto; cursor: move; outline: 1px dashed #fff; touch-action: none; }
+#edit { position: fixed; top: 12px; left: 12px; display: flex; gap: 12px; align-items: center; padding: 8px 12px; background: #fff; color: #111; }
+#edit button { font: inherit; padding: 4px 10px; }
+</style>
+</head>
+<body>
+<div id="piece"></div>
+<h1 id="title"></h1>
+<p id="msg" hidden></p>
+<nav aria-label="Works"><div id="works"></div><div id="looks"></div></nav>
+<div id="edit" hidden><span>Drag the headline. A: alignment, + and − or wheel: size, E: exit</span><button id="copy">Copy positions</button></div>
+<script>
+const PIECES = /*PIECES*/[];
+// Title text and position per work: x and y are fractions of the screen, size is in vw. "Copy positions" gives ready JSON.
+const TITLES = { lights: 'Lights', sea: 'Sea', planet: 'Planet', flower: 'Flower' };
+const POSITIONS = {
+  lights: { x: 0.2, y: 0.16, size: 12, align: 'left' },
+  sea: { x: 0.27, y: 0.74, size: 15, align: 'left' },
+  planet: { x: 0.2, y: 0.84, size: 9, align: 'left' },
+  flower: { x: 0.2, y: 0.16, size: 10, align: 'left' },
+};
+const $ = (id) => document.getElementById(id);
+const works = [...new Map(PIECES.map((p) => [p.work + '-' + p.n, p])).values()].map((p) => ({ id: p.work + '-' + p.n, work: p.work, n: p.n }));
+const several = (w) => works.filter((x) => x.work === w.work).length > 1;
+const titleOf = (w) => (TITLES[w.work] || w.work) + (several(w) ? ' ' + w.n : '');
+const looksOf = (id) => PIECES.filter((p) => p.work + '-' + p.n === id);
+let cur = null, load = 0, editing = false;
+
+const place = () => {
+  const p = (POSITIONS[cur.work] ||= { x: 0.5, y: 0.5, size: 12, align: 'center' }), t = $('title');
+  t.textContent = TITLES[cur.work] || cur.work;
+  Object.assign(t.style, { left: p.x * 100 + '%', top: p.y * 100 + '%', fontSize: p.size + 'vw', textAlign: p.align });
+  return p;
+};
+async function show(piece, push = true) {
+  const id = ++load;
+  cur = piece;
+  const key = piece.work + '-' + piece.n;
+  if (push) history.replaceState(null, '', '#' + key + '-' + piece.look);
+  const button = (text, on, act) => { const b = document.createElement('button'); b.textContent = text; b.setAttribute('aria-current', on); b.onclick = act; return b; };
+  $('works').replaceChildren(...works.map((w) => button(titleOf(w), w.id === key, () => show(looksOf(w.id).find((p) => p.look === cur.look) || looksOf(w.id)[0]))));
+  $('looks').replaceChildren(...looksOf(key).map((p) => button(p.name, p === piece, () => show(p))));
+  place();
+  try {
+    const r = await fetch('pieces/' + encodeURIComponent(piece.file));
+    if (!r.ok) throw new Error(r.status);
+    const text = await r.text();
+    if (id !== load) return;
+    const box = document.createRange().createContextualFragment(text), canvas = box.querySelector('canvas'), script = canvas.nextElementSibling;
+    $('piece').replaceChildren(canvas, script);
+    $('msg').hidden = true;
+  } catch (e) {
+    if (id !== load) return;
+    $('msg').textContent = location.protocol === 'file:' ? 'The browser will not read neighbouring files from disk. Open the showcase through a server: npm run dev, then /site/' : 'Could not load ' + piece.file;
+    $('msg').hidden = false;
+  }
+}
+const fromHash = () => PIECES.find((p) => '#' + p.work + '-' + p.n + '-' + p.look === decodeURIComponent(location.hash));
+addEventListener('hashchange', () => { const p = fromHash(); if (p && p !== cur) show(p, false); });
+
+function edit(on) { editing = on; document.body.classList.toggle('edit', on); $('edit').hidden = !on; }
+const resize = (d) => { const p = place(); p.size = Math.round(Math.max(2, Math.min(40, p.size + d)) * 10) / 10; place(); };
+$('title').onpointerdown = (e) => { if (editing) { e.currentTarget.setPointerCapture(e.pointerId); e.preventDefault(); } };
+$('title').onpointermove = (e) => {
+  if (!editing || !e.currentTarget.hasPointerCapture(e.pointerId)) return;
+  const p = place(), r = (v) => Math.round(Math.max(0, Math.min(1, v)) * 1000) / 1000;
+  p.x = r(p.x + e.movementX / innerWidth); p.y = r(p.y + e.movementY / innerHeight);
+  place();
+};
+addEventListener('wheel', (e) => { if (editing) resize(e.deltaY < 0 ? 0.3 : -0.3); }, { passive: true });
+$('copy').onclick = async () => {
+  const json = JSON.stringify(POSITIONS, null, 2);
+  try { await navigator.clipboard.writeText(json); $('copy').textContent = 'Copied'; } catch { prompt('Copy it by hand', json); }
+  setTimeout(() => ($('copy').textContent = 'Copy positions'), 1500);
+};
+addEventListener('keydown', (e) => {
+  if (e.metaKey || e.ctrlKey || e.altKey || !cur) return;
+  if (e.code === 'KeyE') return edit(!editing);
+  if (editing) {
+    if (e.code === 'KeyA') { const p = place(), a = ['left', 'center', 'right']; p.align = a[(a.indexOf(p.align) + 1) % 3]; place(); }
+    if (e.key === '+' || e.key === '=') resize(0.5);
+    if (e.key === '-') resize(-0.5);
+    return;
+  }
+  const step = (list, i, d) => list[(i + d + list.length) % list.length], key = cur.work + '-' + cur.n;
+  const h = { ArrowRight: 1, ArrowLeft: -1 }[e.key], v = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+  if (h) { const w = step(works, works.findIndex((x) => x.id === key), h); show(looksOf(w.id).find((p) => p.look === cur.look) || looksOf(w.id)[0]); }
+  if (v) { e.preventDefault(); const l = looksOf(key); show(step(l, l.indexOf(cur), v)); }
+});
+if (PIECES.length) show(fromHash() || PIECES[0]);
+if (new URLSearchParams(location.search).has('edit')) edit(true);
+</script>
+</body>
+</html>

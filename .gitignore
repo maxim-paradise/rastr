@@ -1,0 +1,9 @@
+node_modules
+dist
+.DS_Store
+site/index.html
+site/pieces/*
+!site/pieces/.gitkeep
+.claude
+.vercel
+.env*
