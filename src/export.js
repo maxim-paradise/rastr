@@ -86,8 +86,8 @@ async function exportMovie({ media, s, clip, format, g, sample, renderer, onProg
     video: {
       codec: 'avc', forceTranscode: true, allowTransformationMetadata: false,
       frameRate: s.fps || undefined, keyFrameInterval: 2,
-      // Small sharp dots compress badly, so the bitrate has plenty of headroom.
-      quality: new Quality({ bitrate: Math.min(80e6, Math.max(4e6, g.width * g.height * fps * 0.4)) }),
+      // Small sharp dots compress badly, so the bitrate has plenty of headroom. It must be an integer, and rates like 29.97 are not.
+      quality: new Quality({ bitrate: Math.round(Math.min(80e6, Math.max(4e6, g.width * g.height * fps * 0.4))) }),
       processedWidth: g.width, processedHeight: g.height,
       process(v) {
         const rgba = sample((c, ...r) => v.draw(c, ...r));
