@@ -4,7 +4,7 @@ import { ALGORITHMS, ditherFrame, ditherChannel, thresholdMatrix, settingsPalett
 import { blueNoise } from '../src/bluenoise.js';
 import { buildNearestLut, pickPalette, hexToRgb, rgbToHex, rgbToOklab, oklabToRgb } from '../src/color.js';
 import { normalize, applyPreset, PRESETS, PALETTES, DEFAULTS, settingsDiff } from '../src/settings.js';
-import { buildSpec, paint, diamondRadius, discRadius, LOOKS } from '../src/looks.js';
+import { buildSpec, paint, diamondRadius, LOOKS } from '../src/looks.js';
 import { applyGlow } from '../src/glow.js';
 import { applyTwinkle } from '../src/twinkle.js';
 import { Renderer, shrink } from '../src/render.js';
@@ -63,7 +63,7 @@ test('threshold, invert and level count', () => {
   assert.ok(lit({ threshold: 0.2 }) > lit({}) && lit({}) > lit({ threshold: 0.8 }));
   assert.equal(mean(ditherFrame(flat(8, 8, 0), 8, 8, normalize({ invert: true })).index), 1);
   assert.equal(settingsPalette(normalize({ levels: 5 })).length, 5);
-  assert.equal(settingsPalette(normalize({ levels: 2, look: 'diamond' })).length, 16);
+  for (const look of ['halftone', 'diamond']) assert.equal(settingsPalette(normalize({ levels: 2, look })).length, 16);
   assert.equal(settingsPalette(normalize({ colorMode: 'original', channelLevels: 6 })).length, 216);
 });
 
@@ -99,21 +99,37 @@ test('settings: presets, ranges, errors', () => {
   assert.deepEqual(normalize(settingsDiff(s)), s);
 });
 
-test('circle and diamond area equals ink coverage', () => {
+test('diamond area equals ink coverage', () => {
   for (const cov of [0.1, 0.4, 0.5, 0.7, 0.85, 0.95]) {
-    const N = 400, R = discRadius(cov), D = diamondRadius(cov);
-    let a = 0, b = 0;
+    const N = 400, D = diamondRadius(cov);
+    let b = 0;
     for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
       const u = (x + 0.5) / N - 0.5, v = (y + 0.5) / N - 0.5;
-      if (u * u + v * v <= R * R) a++;
       let hit = false;
       for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) hit ||= Math.abs(u - i) + Math.abs(v - j) <= D;
       if (hit) b++;
     }
-    assert.ok(Math.abs(a / N / N - cov) < 0.01, `circle ${cov}: ${a / N / N}`);
     assert.ok(Math.abs(b / N / N - cov) < 0.01, `diamond ${cov}: ${b / N / N}`);
   }
   assert.equal(diamondRadius(0.5), 0.5);
+});
+
+test('halftone in mono: dots of many sizes, and their area is the tone at every scale and Levels', () => {
+  const N = 48, black = 0xff000000;
+  for (const cell of [3, 4, 5, 8, 13]) for (const levels of [2, 8]) {
+    const s = normalize({ look: 'halftone', cell, levels, ink: '#000000', paper: '#ffffff' });
+    const sizes = new Set();
+    for (let v = 0; v <= 255; v += 15) {
+      const { index, palette } = ditherFrame(flat(N, N, v), N, N, s);
+      const spec = buildSpec(s, palette), out = new Uint32Array(N * N * cell * cell);
+      paint(index, N, N, spec, out);
+      const ink = out.reduce((n, p) => n + (p === black), 0) / out.length;
+      // Half a pixel of the cell is lost to rounding, and a little to the dither matrix.
+      assert.ok(Math.abs(ink - (1 - v / 255)) < 0.5 / cell ** 2 + 0.01, `cell ${cell}, tone ${v}: ${ink}`);
+      for (const k of index) sizes.add(spec.shapeOf[k]);
+    }
+    assert.equal(sizes.size, 16, `cell ${cell}, levels ${levels}`);
+  }
 });
 
 test('looks: more tone means more ink, colours only from the palette', () => {

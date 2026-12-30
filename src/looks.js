@@ -52,17 +52,24 @@ function glyph(rows, cell) {
   });
 }
 
-/** Radius in cells of a circle that covers cov of a square cell: past π/4 the circle reaches the edges. */
-export function discRadius(cov) {
-  if (cov <= Math.PI / 4) return Math.sqrt(cov / Math.PI);
-  let lo = 0.5, hi = Math.SQRT1_2;
-  for (let k = 0; k < 24; k++) {
-    const r = (lo + hi) / 2, t = Math.acos(0.5 / r);
-    // The circle minus the four segments outside the cell.
-    const area = Math.PI * r * r - 4 * r * r * (t - Math.sin(t) * Math.cos(t));
-    if (area < cov) lo = r; else hi = r;
-  }
-  return (lo + hi) / 2;
+const DISCS = 16;
+/**
+ * Round dots from an empty cell to a full one. Each takes the pixels nearest to the centre, as many as its
+ * share of the cell: a circle drawn by its radius would miss the tone by up to a quarter in a small cell.
+ */
+function discs(cell) {
+  const c = (cell - 1) / 2;
+  // Pixels at the same distance join from opposite sides in turn, so the dot stays centred.
+  const turn = [0, 4, 2, 6, 1, 5, 3, 7];
+  const near = Array.from({ length: cell * cell }, (_, p) => {
+    const x = (p % cell) - c, y = Math.floor(p / cell) - c;
+    return { p, d: x * x + y * y, t: turn[Math.floor((Math.atan2(y, x) / Math.PI + 1) * 4) % 8] };
+  }).sort((a, b) => a.d - b.d || a.t - b.t);
+  return Array.from({ length: DISCS }, (_, i) => {
+    const m = new Uint8Array(cell * cell);
+    for (const { p } of near.slice(0, Math.round((i / (DISCS - 1)) * near.length))) m[p] = 1;
+    return m;
+  });
 }
 
 function shapesFor(look, cell) {
@@ -70,7 +77,7 @@ function shapesFor(look, cell) {
   const disc = (r) => shape(cell, (x, y) => (x - c) ** 2 + (y - c) ** 2 <= (r * cell) ** 2);
   switch (look) {
     case 'led': return [disc(0.42)];
-    case 'halftone': return Array.from({ length: 16 }, (_, i) => (i === 15 ? shape(cell, () => 1) : i ? disc(discRadius(i / 15)) : shape(cell, () => 0)));
+    case 'halftone': return discs(cell);
     case 'ascii': return FONT.map((f) => glyph(f, cell));
     case 'scan': {
       const t = Math.max(1, Math.round(cell * 0.6)), top = Math.floor((cell - t) / 2);
@@ -108,7 +115,7 @@ export function backgroundOf(s, palette) {
 export function buildSpec(s, palette, look = s.look, cell = s.cell) {
   const bg = backgroundOf(s, palette);
   const mono = s.colorMode === 'mono', n = palette.length;
-  const steps = { halftone: 16, diamond: DIAMONDS, ascii: FONT.length }[look];
+  const steps = { halftone: DISCS, diamond: DIAMONDS, ascii: FONT.length }[look];
   const ink = hexToRgb(s.ink), inkIsDark = luma(ink) <= luma(hexToRgb(s.paper));
   const bl = luma(bg);
   // How strongly a colour is lit against the background: ink share in mono, contrast with the background otherwise.

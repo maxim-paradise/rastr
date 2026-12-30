@@ -17,7 +17,7 @@ Until a file is open the page plays a demo scene: you can try the looks on it, b
 
 The strip under the preview shows five presets on the current frame: Bayer, Pocket, Neon ASCII, LED wall and CRT. A preset resets the look, colour, dither and tone, then sets its own values, including export scale and detail. It leaves aspect ratio and frame rate alone.
 
-- **Shape:** pixels, LED dots, halftone, diamond halftone, ASCII, scanlines. For both halftones the dot area equals the tone. Diamonds come in 16 sizes, touch corner to corner at 50% and merge past it; where two meet, the bigger one wins.
+- **Shape:** pixels, LED dots, halftone, diamond halftone, ASCII, scanlines. For both halftones the dot area equals the tone, in 16 sizes. Diamonds touch corner to corner at 50% and merge past it; where two meet, the bigger one wins.
 - **Detail:** dots on the long side of the frame.
 - **Export scale:** pixels per dot in the exported file.
 - **Glow** is measured in cells, so the preview and the file match. On a light background ink bleeds instead.

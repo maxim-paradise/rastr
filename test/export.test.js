@@ -62,6 +62,7 @@ async function play(text, { reduced = false, ticks = 8 } = {}) {
 }
 
 for (const [name, set] of [
+  ['halftone', { look: 'halftone', cell: 5 }],
   ['diamonds', { look: 'diamond', cell: 5 }],
   ['LED with glow and twinkle', { look: 'led', cell: 5, colorMode: 'original', glow: 0.6, twinkle: 1 }],
   ['ASCII', { look: 'ascii', cell: 8, levels: 8, ink: '#00ff88', paper: '#000000' }],

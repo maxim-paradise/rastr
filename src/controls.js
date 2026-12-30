@@ -1,6 +1,6 @@
 // The settings panel is built from a description: each row knows its field and when to show.
 
-import { ALGORITHMS, isDiffusion } from './dither.js';
+import { ALGORITHMS, isDiffusion, sizeIsTone } from './dither.js';
 import { LOOKS, minCell } from './looks.js';
 import { ASPECTS } from './frame.js';
 import { DEFAULTS, PALETTES } from './settings.js';
@@ -31,7 +31,7 @@ export const COLOR_ROWS = [
 export const MORE_ROWS = [
   { key: 'cell', label: 'Export scale', type: 'range', min: (s) => minCell(s.look), max: 32, step: 1, show: (v) => `${v}×` },
   { key: 'glowSize', label: 'Glow size', type: 'range', min: 0.5, max: 8, step: 0.1, show: (v) => `${v.toFixed(1)} cells` },
-  { key: 'levels', label: 'Levels', type: 'range', min: 2, max: 8, step: 1, show: (v) => (v === 2 ? '1-bit' : String(v)), when: (s) => mono(s) && s.look !== 'diamond' },
+  { key: 'levels', label: 'Levels', type: 'range', min: 2, max: 8, step: 1, show: (v) => (v === 2 ? '1-bit' : String(v)), when: (s) => mono(s) && !sizeIsTone(s.look) },
   { key: 'channelLevels', label: 'Levels per channel', type: 'range', min: 2, max: 6, step: 1, show: (v) => `${v}, ${v ** 3} colours`, when: (s) => s.colorMode === 'original' },
   { key: 'amount', label: 'Amount', type: 'range', ...pct, when: (s) => s.algorithm !== 'threshold' },
   { key: 'dotGain', label: 'Dot gain', type: 'range', ...pct, show: off, when: (s) => s.look === 'diamond' },

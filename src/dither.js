@@ -204,8 +204,11 @@ function ditherPalette(r, g, b, w, h, palette, algorithm, amount, serpentine) {
   return out;
 }
 
-/** How many tone levels a look needs. For diamonds the size is the tone, so there are always 16. */
-export const monoLevels = (s) => (s.look === 'diamond' ? 16 : Math.max(2, Math.min(8, Math.round(s.levels))));
+/** Looks where the size of a dot is the tone. */
+export const sizeIsTone = (look) => look === 'halftone' || look === 'diamond';
+
+/** How many tone levels a look needs. Where the size is the tone, there are always 16. */
+export const monoLevels = (s) => (sizeIsTone(s.look) ? 16 : Math.max(2, Math.min(8, Math.round(s.levels))));
 
 /** The palette for these settings. In mono it runs from dark to light. */
 export function settingsPalette(s) {
