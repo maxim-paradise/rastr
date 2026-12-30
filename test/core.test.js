@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ALGORITHMS, ditherFrame, ditherChannel, thresholdMatrix, settingsPalette } from '../src/dither.js';
+import { ALGORITHMS, ditherFrame, ditherChannel, thresholdMatrix, settingsPalette, TONES } from '../src/dither.js';
 import { blueNoise } from '../src/bluenoise.js';
 import { buildNearestLut, pickPalette, hexToRgb, rgbToHex, rgbToOklab, oklabToRgb } from '../src/color.js';
 import { normalize, applyPreset, PRESETS, PALETTES, DEFAULTS, settingsDiff } from '../src/settings.js';
-import { buildSpec, paint, diamondRadius, LOOKS } from '../src/looks.js';
+import { ASCII_RAMP, buildSpec, paint, diamondRadius, LOOKS } from '../src/looks.js';
 import { applyGlow } from '../src/glow.js';
 import { applyTwinkle } from '../src/twinkle.js';
 import { Renderer, shrink } from '../src/render.js';
@@ -63,7 +63,8 @@ test('threshold, invert and level count', () => {
   assert.ok(lit({ threshold: 0.2 }) > lit({}) && lit({}) > lit({ threshold: 0.8 }));
   assert.equal(mean(ditherFrame(flat(8, 8, 0), 8, 8, normalize({ invert: true })).index), 1);
   assert.equal(settingsPalette(normalize({ levels: 5 })).length, 5);
-  for (const look of ['halftone', 'diamond']) assert.equal(settingsPalette(normalize({ levels: 2, look })).length, 16);
+  for (const look in TONES) assert.equal(settingsPalette(normalize({ levels: 2, look })).length, TONES[look]);
+  assert.equal(TONES.ascii, ASCII_RAMP.length);
   assert.equal(settingsPalette(normalize({ colorMode: 'original', channelLevels: 6 })).length, 216);
 });
 
@@ -129,6 +130,16 @@ test('halftone in mono: dots of many sizes, and their area is the tone at every 
       for (const k of index) sizes.add(spec.shapeOf[k]);
     }
     assert.equal(sizes.size, 16, `cell ${cell}, levels ${levels}`);
+  }
+});
+
+test('in mono every shape of a look gets used, and each has more ink than the one before', () => {
+  const ramp = Uint8ClampedArray.from({ length: 256 * 8 * 4 }, (_, p) => (p % 4 === 3 ? 255 : (p >> 2) % 256));
+  for (const look of ['halftone', 'ascii']) for (const cell of [6, 8, 10]) {
+    const s = normalize({ look, cell }), { index, palette } = ditherFrame(ramp, 256, 8, s), spec = buildSpec(s, palette);
+    const ink = [...new Set(Array.from(index, (k) => spec.shapeOf[k]))].sort((a, b) => a - b).map((k) => mean(spec.shapes[k]));
+    assert.equal(ink.length, TONES[look], look);
+    for (let i = 1; i < ink.length; i++) assert.ok(ink[i] >= ink[i - 1], `${look} ${cell}: ${ink}`);
   }
 });
 

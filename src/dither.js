@@ -204,11 +204,11 @@ function ditherPalette(r, g, b, w, h, palette, algorithm, amount, serpentine) {
   return out;
 }
 
-/** Looks where the size of a dot is the tone. */
-export const sizeIsTone = (look) => look === 'halftone' || look === 'diamond';
+/** Looks where the shape of a dot is the tone: how many shapes each has, from an empty cell to the fullest. */
+export const TONES = { halftone: 16, diamond: 16, ascii: 10 };
 
-/** How many tone levels a look needs. Where the size is the tone, there are always 16. */
-export const monoLevels = (s) => (sizeIsTone(s.look) ? 16 : Math.max(2, Math.min(8, Math.round(s.levels))));
+/** How many tone levels a look needs: one for every shape, or as many as Levels says. */
+export const monoLevels = (s) => TONES[s.look] ?? Math.max(2, Math.min(8, Math.round(s.levels)));
 
 /** The palette for these settings. In mono it runs from dark to light. */
 export function settingsPalette(s) {

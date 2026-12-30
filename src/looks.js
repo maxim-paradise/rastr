@@ -2,6 +2,7 @@
 // A look's description (spec) is plain data, so the HTML player draws it with the same paint function.
 
 import { hexToRgb, luma } from './color.js';
+import { TONES } from './dither.js';
 
 export const LOOKS = [
   ['square', 'Pixels', 1],
@@ -28,7 +29,6 @@ const FONT = [
   [0x7e, 0xc3, 0xdb, 0xdf, 0xdf, 0xde, 0xc0, 0x7e],
 ];
 
-const DIAMONDS = 16;
 /** Diamond radius in cells for an ink coverage: at 0.5 corners touch, past it diamond holes remain. */
 export const diamondRadius = (cov) => (cov <= 0.5 ? Math.sqrt(cov / 2) : 1 - Math.sqrt((1 - cov) / 2));
 
@@ -37,6 +37,8 @@ function shape(cell, fn) {
   for (let y = 0; y < cell; y++) for (let x = 0; x < cell; x++) m[y * cell + x] = fn(x, y) ? 1 : 0;
   return m;
 }
+
+const ink = (m) => m.reduce((n, v) => n + v, 0);
 
 function glyph(rows, cell) {
   // Share of ink under the pixel, with a threshold of one half: glyphs stay whole at any cell size.
@@ -52,7 +54,6 @@ function glyph(rows, cell) {
   });
 }
 
-const DISCS = 16;
 /**
  * Round dots from an empty cell to a full one. Each takes the pixels nearest to the centre, as many as its
  * share of the cell: a circle drawn by its radius would miss the tone by up to a quarter in a small cell.
@@ -65,9 +66,9 @@ function discs(cell) {
     const x = (p % cell) - c, y = Math.floor(p / cell) - c;
     return { p, d: x * x + y * y, t: turn[Math.floor((Math.atan2(y, x) / Math.PI + 1) * 4) % 8] };
   }).sort((a, b) => a.d - b.d || a.t - b.t);
-  return Array.from({ length: DISCS }, (_, i) => {
+  return Array.from({ length: TONES.halftone }, (_, i) => {
     const m = new Uint8Array(cell * cell);
-    for (const { p } of near.slice(0, Math.round((i / (DISCS - 1)) * near.length))) m[p] = 1;
+    for (const { p } of near.slice(0, Math.round((i / (TONES.halftone - 1)) * near.length))) m[p] = 1;
     return m;
   });
 }
@@ -78,7 +79,8 @@ function shapesFor(look, cell) {
   switch (look) {
     case 'led': return [disc(0.42)];
     case 'halftone': return discs(cell);
-    case 'ascii': return FONT.map((f) => glyph(f, cell));
+    // By ink and not by the ramp: at some sizes # comes out heavier than %.
+    case 'ascii': return FONT.map((f) => glyph(f, cell)).sort((a, b) => ink(a) - ink(b));
     case 'scan': {
       const t = Math.max(1, Math.round(cell * 0.6)), top = Math.floor((cell - t) / 2);
       return [shape(cell, (x, y) => y >= top && y < top + t)];
@@ -89,7 +91,7 @@ function shapesFor(look, cell) {
 
 /** For each pixel of a cell and each of 9 neighbours, the smallest diamond size that covers it. */
 function diamondNeeds(cell, gain) {
-  const radii = Array.from({ length: DIAMONDS }, (_, i) => (i ? diamondRadius(i / (DIAMONDS - 1)) * (1 + gain * 0.5) : -1));
+  const radii = Array.from({ length: TONES.diamond }, (_, i) => (i ? diamondRadius(i / (TONES.diamond - 1)) * (1 + gain * 0.5) : -1));
   const c = (cell - 1) / 2, need = new Uint8Array(9 * cell * cell).fill(255);
   for (let n = 0; n < 9; n++) {
     const ox = ((n % 3) - 1) * cell, oy = (((n / 3) | 0) - 1) * cell;
@@ -115,7 +117,7 @@ export function backgroundOf(s, palette) {
 export function buildSpec(s, palette, look = s.look, cell = s.cell) {
   const bg = backgroundOf(s, palette);
   const mono = s.colorMode === 'mono', n = palette.length;
-  const steps = { halftone: DISCS, diamond: DIAMONDS, ascii: FONT.length }[look];
+  const steps = TONES[look];
   const ink = hexToRgb(s.ink), inkIsDark = luma(ink) <= luma(hexToRgb(s.paper));
   const bl = luma(bg);
   // How strongly a colour is lit against the background: ink share in mono, contrast with the background otherwise.
